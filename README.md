@@ -1,101 +1,60 @@
-# Indian Rain Prediction System
+# Indian Rain Prediction
 
+[![CI](https://github.com/Silence91169/Indian-Rain-prediction/actions/workflows/ci.yml/badge.svg)](https://github.com/Silence91169/Indian-Rain-prediction/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit&logoColor=white)
-![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?logo=scikitlearn&logoColor=white)
-![Pandas](https://img.shields.io/badge/Pandas-Data-150458?logo=pandas&logoColor=white)
-![NumPy](https://img.shields.io/badge/NumPy-Compute-013243?logo=numpy&logoColor=white)
-![Joblib](https://img.shields.io/badge/Joblib-Serialization-3B82F6)
+![Streamlit](https://img.shields.io/badge/Streamlit-app-FF4B4B?logo=streamlit&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.8-F7931E?logo=scikitlearn&logoColor=white)
 
-## Overview
-Indian Rain Prediction System is a Streamlit-based ML app that forecasts monsoon rainfall outcomes using historical Indian rainfall data. It provides a simple UI for entering early monsoon month rainfall (June–August), visualizes the inputs, and predicts whether seasonal rainfall is likely to be high based on a trained scikit-learn model and threshold.
+A Streamlit app that looks up a city's **live temperature and humidity** (Open-Meteo) and returns a rain / no-rain prediction from a logistic-regression classifier.
 
-## Live Services
-| Layer  | Platform | Link |
-|--------|----------|------|
-| Web App | Streamlit Community Cloud | https://indianrain.streamlit.app/ |
-| Code | GitHub | https://github.com/Silence91169/Indian-Rain-prediction |
+**Live app:** https://indianrain.streamlit.app/
 
-## Repository Structure
-```
-.
-├─ app.py                          # Streamlit UI for rainfall prediction
-├─ train_model.py                  # Model training script
-├─ prepare_data.py                 # Data preparation pipeline
-├─ requirements.txt                # Python dependencies
-├─ data/
-│  ├─ India_rainfall_act_dep_1901_2016_1.csv
-│  └─ city_weather_augmented.csv
-├─ models/
-│  ├─ model.pkl                    # Trained model artifact
-│  ├─ model_city.pkl               # Secondary model artifact
-│  └─ threshold.pkl                # Decision threshold
-└─ utils/
-   └─ weather_api.py               # Weather API helper
+> **Honest scope.** This is a learning project in building an end-to-end ML app (data → training → artifact → UI → tests → CI). The training labels are **synthetic**: `prepare_data.py` uses real yearly IMD monsoon totals (1901–2016) to decide whether a year was wet, then *simulates* city-level temperature, humidity and a rain label from hand-written rules. The model therefore learns those rules, not real weather. Treat its output as a demo, not a forecast.
+
+## How it works
+
+```mermaid
+flowchart LR
+    IMD[IMD rainfall 1901-2016] --> Prep[prepare_data.py<br/>seeded synthetic features + labels]
+    Prep --> CSV[(city_weather_augmented.csv)]
+    CSV --> Train[train_model.py<br/>LogisticRegression, stratified split]
+    Train --> Model[(models/model_city.pkl)]
+    User[City name] --> API[utils/weather_api.py<br/>Open-Meteo geocode + current weather]
+    API --> App[app.py Streamlit]
+    Model --> App
+    App --> Out[Rain likely / clear + model probability]
 ```
 
-## Tech Stack
-- **Language:** Python  
-- **App Framework:** Streamlit  
-- **ML/DS:** scikit-learn, pandas, NumPy  
-- **Serialization:** joblib  
+| File | Purpose |
+| --- | --- |
+| `app.py` | Streamlit UI; escapes API text before rendering it as HTML |
+| `utils/weather_api.py` | Open-Meteo client with timeouts, encoded query params and typed error handling |
+| `prepare_data.py` | Builds the seeded synthetic training set |
+| `train_model.py` | Trains and saves the classifier; `train()` is importable and tested |
+| `tests/` | 11 pytest tests: API client (mocked network) and training/artifact checks |
 
-## High-Level Architecture
-- **Streamlit UI (`app.py`)** collects June–August rainfall values and renders charts and prediction output.
-- **Model Layer (`models/*.pkl`)** provides serialized ML models and threshold data loaded at runtime.
-- **Training Pipeline (`train_model.py`, `prepare_data.py`)** processes historical datasets from `data/` and builds the model artifacts.
-- **Utilities (`utils/weather_api.py`)** provides a helper module for weather data integration if needed.
+## Run locally
 
-## Features
-- Streamlit web UI for entering monthly rainfall
-- Dynamic bar chart of inputs
-- ML prediction based on trained model artifacts
-- Threshold-based output for high/normal rainfall
-- Reproducible training pipeline and prepared datasets
-- Local model artifact loading via joblib
-
-## API Endpoints
-No backend API endpoints are defined. The app runs as a Streamlit UI.
-
-## Installation
-
-### Prerequisites
-- Python 3.10+ (recommended)
-- pip
-
-### Steps
 ```bash
-# Create and activate a virtual environment (macOS)
-python3 -m venv venv
-source venv/bin/activate
-
-# Install dependencies
-python -m pip install -r requirements.txt
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest -q                 # 11 tests, no network needed
+streamlit run app.py      # http://localhost:8501
 ```
 
-## Environment Variables
-No required environment variables are referenced by the core app or training scripts.
+Rebuild the data and model:
 
-## Usage
-
-### Run the app
 ```bash
-streamlit run app.py
-```
-Open: `http://localhost:8501`
-
-### Train the model (optional)
-```bash
+python prepare_data.py
 python train_model.py
 ```
 
-### Prepare data (optional)
-```bash
-python prepare_data.py
-```
+## Limitations and next steps
 
-## Roadmap
-No explicit TODOs or planned features are documented in the repository.
+- Labels are simulated, so reported accuracy measures how well the model recovers the simulation rules.
+- Next step: replace the synthetic labels with real daily observations (for example Open-Meteo's historical archive API), use a time-based train/test split, and compare against a "same as yesterday" baseline.
+- `models/model.pkl` and `threshold.pkl` belong to an earlier seasonal-rainfall version and are not used by the current app.
 
-## Authors
-- **Silence91169** (GitHub)
+## License
+
+[MIT](LICENSE)

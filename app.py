@@ -1,5 +1,7 @@
+import html
+
 import streamlit as st
-import numpy as np
+import pandas as pd
 import joblib
 import sys
 import os
@@ -174,16 +176,16 @@ if predict_btn and city_name:
         else:
             try:
                 model = joblib.load('models/model_city.pkl')
-            except:
+            except (OSError, EOFError):
                 st.error("Model artifact missing.")
                 st.stop()
                 
             temp = weather_data['temperature']
             humidity = weather_data['humidity']
-            city_proper = weather_data['city']
+            city_proper = html.escape(str(weather_data['city']))
             
             # Predict
-            input_features = np.array([[temp, humidity]])
+            input_features = pd.DataFrame([[temp, humidity]], columns=['Temperature', 'Humidity'])
             prediction = model.predict(input_features)[0]
             prob = model.predict_proba(input_features)[0][1]
             
@@ -221,7 +223,7 @@ if predict_btn and city_name:
                     <h2 class="status-text" style="font-size: 28px; margin: 0;">Rain Likely</h2>
                     <p style="color: #BBF7D0; margin-top: 8px;">high precipitation probability calculated</p>
                     <div style="margin-top: 24px; font-weight: 600; color: #F0FDF4;">
-                        Confidence Interval: <span style="font-size: 20px;">{confidence:.1f}%</span>
+                        Model probability: <span style="font-size: 20px;">{confidence:.1f}%</span>
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
@@ -234,7 +236,7 @@ if predict_btn and city_name:
                     <h2 class="status-text" style="font-size: 28px; margin: 0;">Conditions Clear</h2>
                     <p style="color: #94A3B8; margin-top: 8px;">precipitation unlikely currently</p>
                     <div style="margin-top: 24px; font-weight: 600; color: #E2E8F0;">
-                        Confidence Interval: <span style="font-size: 20px;">{confidence:.1f}%</span>
+                        Model probability: <span style="font-size: 20px;">{confidence:.1f}%</span>
                     </div>
                 </div>
                 """, unsafe_allow_html=True)

@@ -1,43 +1,49 @@
+"""Train the logistic-regression rain classifier used by app.py."""
+
+import sys
+
+import joblib
 import pandas as pd
-import numpy as np
-from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report
-import joblib
+from sklearn.model_selection import train_test_split
 
-# 1. Load the Augmented Dataset
-file_path = "data/city_weather_augmented.csv"
-try:
-    df = pd.read_csv(file_path)
-    print("Dataset loaded successfully.")
-except FileNotFoundError:
-    print(f"Error: File {file_path} not found. Please run prepare_data.py first.")
-    exit()
+FEATURES = ["Temperature", "Humidity"]
+TARGET = "Rain"
+DATA_PATH = "data/city_weather_augmented.csv"
+MODEL_PATH = "models/model_city.pkl"
+SEED = 42
 
-# 2. Explore
-print(f"Dataset Shape: {df.shape}")
-print(df.head())
 
-# 3. Define Features & Target
-# Features: Temperature, Humidity
-# Target: Rain (1/0)
-features = ['Temperature', 'Humidity']
-X = df[features]
-y = df['Rain']
+def train(df, seed=SEED):
+    """Fit the model on a stratified 80/20 split and return (model, accuracy, report)."""
+    missing = [c for c in FEATURES + [TARGET] if c not in df.columns]
+    if missing:
+        raise ValueError(f"Dataset is missing columns: {missing}")
 
-# 4. Split Dataset
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+    X, y = df[FEATURES], df[TARGET]
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=seed, stratify=y
+    )
+    model = LogisticRegression()
+    model.fit(X_train, y_train)
+    y_pred = model.predict(X_test)
+    return model, accuracy_score(y_test, y_pred), classification_report(y_test, y_pred)
 
-# 5. Train Model
-model = LogisticRegression()
-model.fit(X_train, y_train)
 
-# 6. Evaluate
-y_pred = model.predict(X_test)
-accuracy = accuracy_score(y_test, y_pred)
-print(f"Model Accuracy: {accuracy * 100:.2f}%")
-print("\nClassification Report:\n", classification_report(y_test, y_pred))
+def main():
+    try:
+        df = pd.read_csv(DATA_PATH)
+    except FileNotFoundError:
+        sys.exit(f"Error: {DATA_PATH} not found. Run prepare_data.py first.")
 
-# 7. Save Model
-joblib.dump(model, 'models/model_city.pkl')
-print("Model saved as 'models/model_city.pkl'")
+    print(f"Dataset shape: {df.shape}")
+    model, accuracy, report = train(df)
+    print(f"Held-out accuracy: {accuracy * 100:.2f}%")
+    print("\nClassification report:\n", report)
+    joblib.dump(model, MODEL_PATH)
+    print(f"Model saved to {MODEL_PATH}")
+
+
+if __name__ == "__main__":
+    main()

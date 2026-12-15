@@ -1,7 +1,9 @@
 import pandas as pd
 import numpy as np
 
-def prepare_augmented_data():
+def prepare_augmented_data(seed=42):
+    # Fixed seed so the synthetic dataset (and therefore the model) is reproducible.
+    np.random.seed(seed)
     print("Loading original dataset...")
     try:
         # Load original data
